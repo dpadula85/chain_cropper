@@ -140,11 +140,42 @@ def test_connectivity_pads_to_at_least_four_columns():
 # --------------------------------------------------------------------------
 
 def test_get_sp2_finds_saturated_and_unsaturated(propyl):
-    """Chain carbons are saturated; the three-coordinate N is not."""
+    """
+    Chain carbons are saturated. The anchor N(0) is bonded only to the
+    saturated C1 (its one and only bond in this fixture) -- a terminal
+    atom on a saturated centre, like a primary amine nitrogen, so it is
+    neither sp3 (it isn't four-coordinate itself) nor sp2 (it isn't part
+    of any pi system) -- it belongs to neither set.
+    """
     sp2, sp3 = get_sp2(propyl)
 
     assert sorted(int(i) for i in sp3) == [1, 2, 5]
-    assert sorted(int(i) for i in sp2) == [0]
+    assert sorted(int(i) for i in sp2) == []
+
+
+def test_get_sp2_excludes_terminal_atom_on_saturated_centre():
+    """
+    A -CF3 hanging off an aromatic ring (same shape as a BODIPY dye's B-F
+    fluorines: a saturated, four-coordinate centre carrying monovalent
+    terminal atoms) used to leak its fluorines into `sp2`: each F has
+    degree 1, so it passed the `degree < 4` test with no sp3 neighbour of
+    its OWN to exclude it, becoming a spurious one-atom "conjugated"
+    island. Real incident: this exact pattern (BF2, not CF3) split a real
+    BODIPY dimer's automatic conjugation split into 6 segments instead of
+    the correct 2.
+
+    Ring C(0-5), C(6) is the sp3 CF3 carbon bonded to ring atom 0 and to
+    F(7,8,9).
+    """
+    types = ["C"] * 7 + ["F", "F", "F"]
+    ring = [(i, (i + 1) % 6) for i in range(6)]
+    bonds = ring + [(0, 6), (6, 7), (6, 8), (6, 9)]
+    u = make_universe(types, bonds)
+
+    sp2, sp3 = get_sp2(u)
+
+    assert sorted(int(i) for i in sp3) == [6]
+    assert sorted(int(i) for i in sp2) == [0, 1, 2, 3, 4, 5]
 
 
 def test_get_sp2_ether_branch_is_reachable():

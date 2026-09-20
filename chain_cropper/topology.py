@@ -150,10 +150,24 @@ def sp2_sp3(universe, alkyl=True, ether=False, connectivity=None, degree=None):
     heavy = np.flatnonzero(types != "H")
     sp3 = np.flatnonzero(degree >= 4)
 
+    # A terminal heavy atom (one bond) whose only neighbour is itself
+    # saturated is on the saturated side too, not the pi system -- e.g. a
+    # -CF3 fluorine, a halide or a hydroxyl hanging off an sp3 carbon, or
+    # (the real case that surfaced this) a BODIPY dye's B-F fluorines,
+    # the chelating boron being sp3/tetrahedral (degree 4) while each F
+    # has degree 1. Without this, such an atom passes the `degree < 4`
+    # test below with no sp3 neighbour of its own to exclude it via
+    # `side_chain`, and comes out as a spurious, disconnected one-atom
+    # "sp2" island -- confirmed: this exact BF2 case split a real BODIPY
+    # dimer's conjugation analysis into 6 segments instead of 2.
+    terminal = np.intersect1d(np.flatnonzero(degree == 1), heavy)
+    terminal_on_sp3 = terminal[np.isin(connectivity[terminal, 0], sp3)]
+
     if ether:
         side_chain = np.union1d(sp3, np.flatnonzero(types == "O"))
     else:
         side_chain = sp3
+    side_chain = np.union1d(side_chain, terminal_on_sp3)
 
     # Unsaturated heavy atoms, minus anything that counts as side chain.
     # The saturated atoms are already excluded by the test itself, so the
