@@ -243,6 +243,10 @@ Parallel processing loads the entire trajectory into memory. For very large traj
 - **Structure**: GRO, PDB, XYZ
 - **Trajectory**: XTC, TRR, DCD
 
+Cropped XTC and TRR trajectories keep, frame by frame, the time (ps), the
+step and the box of the input frame. DCD stores only one time step for the
+whole file, so frame times cannot be kept there.
+
 ## Examples
 
 ### Example 1: Basic Alkyl Chain Cropping
@@ -334,6 +338,9 @@ If you use ChainCropper in your research, please cite:
 ```
 
 ## Changelog
+
+### Unreleased
+- **Fixed**: Cropped XTC/TRR trajectories keep each frame's time and step (they were all 0.0)
 
 ### Version 0.2
 - **New**: Parallel trajectory processing with joblib

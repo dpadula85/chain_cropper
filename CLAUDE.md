@@ -57,7 +57,9 @@ the main entry point, used by both the Python API and the CLI.
 ## Input/output format
 
 Structure (MDAnalysis): GRO, PDB, MOL2, XYZ. Trajectory: XTC, TRR, DCD —
-chosen by the output path's extension.
+chosen by the output path's extension. Cropped XTC/TRR frames keep the input frame's
+time (ps), step and box (`ts.time`, `ts.data['step']`, `ts.dimensions`); DCD
+stores no per-frame time, so it cannot.
 
 ## Connectivity/hybridisation module
 

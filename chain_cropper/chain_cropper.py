@@ -679,7 +679,14 @@ class TrajectoryProcessor(ChainCropper):
                          n_frames: int, n_jobs: int = -1) -> None:
         """
         Write trajectory file with parallel processing and progress bar.
-        
+
+        Each written frame carries the time (ps), the step and the box of
+        the input frame it was cropped from, read as ``ts.time``,
+        ``ts.data['step']`` and ``ts.dimensions``. XTC and TRR store all
+        three. DCD stores only a single header time step for the whole file
+        (not one time per frame), so frame times cannot be kept in a DCD
+        output; it is written as before.
+
         Parameters
         ----------
         universe : mda.Universe
@@ -719,6 +726,11 @@ class TrajectoryProcessor(ChainCropper):
                     with self.timing.measure("per_frame_cropping"):
                         cropped_frame = self._apply_cropping(universe)
                     with self.timing.measure("trajectory_write"):
+                        # The cropped universe has a timestep of its own
+                        # (time 0): give it the source frame's time and step.
+                        out_ts = cropped_frame.trajectory.ts
+                        out_ts.time = ts.time
+                        out_ts.data["step"] = ts.data.get("step", ts.frame)
                         writer.write(cropped_frame.atoms)
         else:
             # Parallel processing
@@ -726,6 +738,8 @@ class TrajectoryProcessor(ChainCropper):
             log.info("Loading trajectory into memory...")
             all_coords = []
             all_dimensions = []
+            all_times = []
+            all_steps = []
             elements = universe.atoms.types.copy()
             names = universe.atoms.names.copy()
 
@@ -739,6 +753,8 @@ class TrajectoryProcessor(ChainCropper):
                     all_dimensions.append(
                         None if ts.dimensions is None else ts.dimensions.copy()
                     )
+                    all_times.append(ts.time)
+                    all_steps.append(ts.data.get("step", ts.frame))
 
             # Process frames in parallel
             log.info("Processing frames in parallel with %d workers...", n_jobs)
@@ -763,8 +779,9 @@ class TrajectoryProcessor(ChainCropper):
                 temp_u.add_TopologyAttr('type', processed_frames[0][1])
                 temp_u.add_TopologyAttr('name', processed_frames[0][2])
 
-                for (coords, elements, names), dimensions in tqdm(
-                        zip(processed_frames, all_dimensions),
+                for (coords, elements, names), dimensions, time, step in tqdm(
+                        zip(processed_frames, all_dimensions,
+                            all_times, all_steps),
                         total=len(processed_frames),
                         desc="Writing frames", unit="frame"):
                     temp_u.atoms.positions = coords
@@ -773,6 +790,9 @@ class TrajectoryProcessor(ChainCropper):
                     # Restore this frame's own box before writing it.
                     if dimensions is not None:
                         temp_u.dimensions = dimensions
+                    # ... and its own time and step.
+                    temp_u.trajectory.ts.time = time
+                    temp_u.trajectory.ts.data["step"] = step
                     writer.write(temp_u.atoms)
 
         log.info("Trajectory written to %s", output_path)

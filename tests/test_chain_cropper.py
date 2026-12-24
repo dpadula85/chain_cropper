@@ -519,6 +519,54 @@ def test_process_trajectory_writes_structure(propyl, tmp_path):
     assert written.atoms.n_atoms == 5
 
 
+@pytest.mark.parametrize("n_jobs", [1, 2])
+@pytest.mark.parametrize("ext", ["xtc", "trr"])
+def test_trajectory_keeps_frame_times_steps_and_boxes(propyl, tmp_path, ext,
+                                                      n_jobs):
+    """
+    The cropped trajectory must keep each input frame's time, step and box.
+
+    The cropped universe is a new one whose timestep starts from scratch, so
+    the writer used to put time 0.0 (and the output frame index as step) on
+    every frame; downstream tools could then not recover the time between
+    frames. Both the serial and the parallel branch are checked.
+    """
+    topology = tmp_path / "top.gro"
+    propyl.dimensions = [30, 30, 30, 90, 90, 90]
+    propyl.atoms.write(str(topology))
+    times = [0.0, 200.0, 400.0]
+    steps = [0, 100000, 200000]
+    boxes = [[30 + i, 31 + i, 32 + i, 90, 90, 90] for i in range(3)]
+
+    source = tmp_path / f"in.{ext}"
+    rng = np.random.RandomState(1)
+    with mda.Writer(str(source), propyl.atoms.n_atoms) as writer:
+        for time, step, box in zip(times, steps, boxes):
+            propyl.atoms.positions = rng.rand(propyl.atoms.n_atoms, 3) * 10
+            propyl.trajectory.ts.time = time
+            propyl.trajectory.ts.data["step"] = step
+            propyl.trajectory.ts.dimensions = box
+            writer.write(propyl.atoms)
+
+
+    output = tmp_path / f"out.{ext}"
+    TrajectoryProcessor(cap_distance=CAP_DISTANCE).process_trajectory(
+        structure_file=str(topology), output_path=str(output),
+        trajectory_file=str(source), chain_type="alkyl", max_chain_length=1,
+        n_jobs=n_jobs,
+    )
+
+    reader_class = (mda.coordinates.XTC.XTCReader if ext == "xtc"
+                    else mda.coordinates.TRR.TRRReader)
+    # A reader reuses one Timestep object: read the values while iterating.
+    written = [(ts.time, ts.data["step"], ts.dimensions.copy())
+               for ts in reader_class(str(output))]
+    assert [w[0] for w in written] == pytest.approx(times)
+    assert [w[1] for w in written] == steps
+    for (_, _, dimensions), box in zip(written, boxes):
+        assert dimensions == pytest.approx(box)
+
+
 # --------------------------------------------------------------------------
 # analyze() caching (chain_cropper plan Part A1)
 # --------------------------------------------------------------------------
