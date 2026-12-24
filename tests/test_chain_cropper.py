@@ -562,7 +562,11 @@ def test_trajectory_keeps_frame_times_steps_and_boxes(propyl, tmp_path, ext,
     written = [(ts.time, ts.data["step"], ts.dimensions.copy())
                for ts in reader_class(str(output))]
     assert [w[0] for w in written] == pytest.approx(times)
-    assert [w[1] for w in written] == steps
+    # MDAnalysis' XTC writer only honours ts.data["step"] from 2.10 on
+    # (older ones write the output frame index); TRR has since 2.1.
+    major_minor = tuple(int(x) for x in mda.__version__.split(".")[:2])
+    if ext == "trr" or major_minor >= (2, 10):
+        assert [w[1] for w in written] == steps
     for (_, _, dimensions), box in zip(written, boxes):
         assert dimensions == pytest.approx(box)
 

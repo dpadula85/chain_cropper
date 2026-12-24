@@ -683,9 +683,11 @@ class TrajectoryProcessor(ChainCropper):
         Each written frame carries the time (ps), the step and the box of
         the input frame it was cropped from, read as ``ts.time``,
         ``ts.data['step']`` and ``ts.dimensions``. XTC and TRR store all
-        three. DCD stores only a single header time step for the whole file
-        (not one time per frame), so frame times cannot be kept in a DCD
-        output; it is written as before.
+        three (an XTC step is kept only with MDAnalysis >= 2.10, older
+        versions write the output frame index; the time is always kept).
+        DCD stores only a single header time step for the whole file (not
+        one time per frame), so frame times cannot be kept in a DCD output;
+        it is written as before.
 
         Parameters
         ----------

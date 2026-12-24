@@ -244,7 +244,8 @@ Parallel processing loads the entire trajectory into memory. For very large traj
 - **Trajectory**: XTC, TRR, DCD
 
 Cropped XTC and TRR trajectories keep, frame by frame, the time (ps), the
-step and the box of the input frame. DCD stores only one time step for the
+step and the box of the input frame (an XTC step needs MDAnalysis >= 2.10;
+older versions write the output frame index). DCD stores only one time step for the
 whole file, so frame times cannot be kept there.
 
 ## Examples

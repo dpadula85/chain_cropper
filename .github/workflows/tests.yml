@@ -6,8 +6,13 @@ on:
 
 jobs:
   pytest:
-    runs-on: ubuntu-latest
+    # Pinned: ubuntu-latest is now 26.04, which has no Python 3.9 build in
+    # actions/python-versions (3.9 exists up to ubuntu-24.04). 24.04 is the
+    # newest runner that has 3.9, 3.10, 3.11 and 3.12.
+    runs-on: ubuntu-24.04
     strategy:
+      # One failing Python version must not cancel the others.
+      fail-fast: false
       matrix:
         python-version: ["3.9", "3.10", "3.11", "3.12"]
     steps:
